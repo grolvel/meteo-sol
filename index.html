@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.open-meteo.com">
+<meta name="theme-color" content="#f7f3ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14181f" media="(prefers-color-scheme: dark)">
+<title>Meteo y Sol</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="lugar">Madrid</h1>
+    <button id="ubicar" type="button">Usar mi ubicación</button>
+  </header>
+  <p id="estado" role="status"></p>
+
+  <section class="sol" aria-labelledby="t-sol">
+    <h2 id="t-sol">Mediodía solar</h2>
+    <p class="hora" id="mediodia">–</p>
+    <p id="relativo"></p>
+    <dl>
+      <div><dt>Altura máxima</dt><dd id="altura-max">–</dd></div>
+      <div><dt>Altura ahora</dt><dd id="altura-ahora">–</dd></div>
+      <div><dt>Sale</dt><dd id="orto">–</dd></div>
+      <div><dt>Se pone</dt><dd id="ocaso">–</dd></div>
+    </dl>
+  </section>
+
+  <section aria-labelledby="t-ahora">
+    <h2 id="t-ahora">Tiempo ahora</h2>
+    <p class="temp"><span id="temp">–</span> <span id="cielo"></span></p>
+    <dl>
+      <div><dt>Sensación</dt><dd id="sensacion">–</dd></div>
+      <div><dt>Humedad</dt><dd id="humedad">–</dd></div>
+      <div><dt>Viento</dt><dd id="viento">–</dd></div>
+      <div><dt>Rachas</dt><dd id="rachas">–</dd></div>
+      <div><dt>Presión</dt><dd id="presion">–</dd></div>
+      <div><dt>Nubes</dt><dd id="nubes">–</dd></div>
+    </dl>
+    <p id="hora-dato"></p>
+    <p id="aviso" hidden></p>
+  </section>
+
+  <footer>Datos del tiempo: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Sol: cálculo propio.</footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
