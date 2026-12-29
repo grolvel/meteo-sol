@@ -25,6 +25,7 @@ const cuando = new Date(muestra.ms).toLocaleString('es-ES', {
 await mkdir(destino, { recursive: true });
 await copyFile(join(origen, 'sol.js'), join(destino, 'sol.js'));
 await copyFile(join(origen, 'graficos.js'), join(destino, 'graficos.js'));
+await copyFile(join(origen, 'vitamina.js'), join(destino, 'vitamina.js'));
 await copyFile(join(origen, 'icon.svg'), join(destino, 'icon.svg'));
 
 // Mismo módulo de cara a app.js, pero tiempo() y aire() devuelven la lectura guardada.

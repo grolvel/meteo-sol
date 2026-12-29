@@ -1,19 +1,20 @@
 import { alturaEn, cruces, diaSolar, fechaEn } from './sol.js';
 import { aire, cielo, nivelAire, rumbo, tiempo } from './api.js';
 import { arcoSolar, barrasLluvia, fraseLluvia } from './graficos.js';
+import { exposicionEn, proximaVentana, ventana } from './vitamina.js';
 
 const CLAVE = 'meteo-sol.v1';
 const MADRID = { nombre: 'Madrid', lat: 40.42, lon: -3.7, zona: 'Europe/Madrid' };
 const $ = (id) => document.getElementById(id);
 
-// { lugar: {nombre, lat, lon, zona}, dato: {ms, actual, horas, dias} | null, aire: {ms, indice, …} | null }
+// { lugar: {nombre, lat, lon, zona}, dato: {ms, actual, horas, dias, uv} | null, aire: {ms, indice, …} | null }
 let estado = leer();
 
 function leer() {
   try {
     const e = JSON.parse(localStorage.getItem(CLAVE));
-    // Lo guardado antes de tener previsión no lleva horas: se conserva el lugar y se vuelve a pedir.
-    if (e?.lugar) return { lugar: e.lugar, dato: e.dato?.horas ? e.dato : null, aire: e.aire ?? null };
+    // Lo guardado por una versión anterior no lleva el UV: se conserva el lugar y se vuelve a pedir.
+    if (e?.lugar) return { lugar: e.lugar, dato: e.dato?.uv ? e.dato : null, aire: e.aire ?? null };
   } catch { /* dato ilegible o almacenamiento bloqueado: se empieza de cero */ }
   return { lugar: MADRID, dato: null, aire: null };
 }
@@ -59,8 +60,41 @@ function pintarSol() {
     Math.abs(falta) < 60_000 ? 'Es ahora' : falta > 0 ? `Faltan ${duracion(falta)}` : `Fue hace ${duracion(-falta)}`;
   $('arco').innerHTML = arcoSolar({ dia, sol, lat, lon, ahora, angulo, hora: (ms) => hora(alMinuto(ms)) });
   const altura = alturaEn(ahora, lat, lon);
-  const ahoraMismo = altura > -0.833 ? `Ahora está a ${num(altura, 1)}°.` : 'Ahora está bajo el horizonte.';
+  const ahoraMismo = `Ahora, a las ${hora(ahora)}, está ${altura > -0.833 ? `a ${num(altura, 1)}°` : 'bajo el horizonte'}.`;
   $('altura-ahora').textContent = `${ahoraMismo}${sol ? '' : dia.alturaMax > 0 ? ' Hoy no se pone.' : ' Hoy no sale.'}`;
+}
+
+// Recalcular un año de ventanas en cada minuto sobra: cambia solo con el día o el lugar.
+let proxima = { clave: null, valor: null };
+function proximaDe(ahora) {
+  const { lat, lon, zona } = estado.lugar;
+  const clave = [fechaEn(ahora, zona), lat, lon].join();
+  if (proxima.clave !== clave) proxima = { clave, valor: proximaVentana(ahora, estado.lugar) };
+  return proxima.valor;
+}
+
+function pintarVitamina() {
+  const { lugar } = estado;
+  const uv = estado.dato?.uv ?? [];
+  const ahora = Date.now();
+  const v = ventana(fechaEn(ahora, lugar.zona), lugar, uv);
+  const queda = v && ahora < v.fin;
+  const dentro = queda && ahora >= v.ini;
+  const e = dentro ? exposicionEn(ahora, lugar, uv) : v;
+  $('vit-datos').hidden = !queda;
+  if (queda) {
+    $('vit-frase').textContent = dentro ? `Buen momento: hasta las ${hora(v.fin)}` : `Hoy, de ${hora(v.ini)} a ${hora(v.fin)}`;
+    $('vit-torso').textContent = `${e.torso} min`;
+    $('vit-manga').textContent = `${e.manga} min`;
+    $('vit-nota').textContent = `${dentro ? 'Minutos si sales ahora' : `Minutos a las ${hora(v.mejor)}, el mejor momento`}, con UV ${num(e.uvi, 1)}. `
+      + 'Estimación para unas 1.000 UI con piel de fototipo III sin broncear; bronceado, entre dos y tres veces más. Alargarlo no da más vitamina, solo daña la piel.';
+    return;
+  }
+  const p = proximaDe(ahora);
+  $('vit-frase').textContent = v ? `Por hoy ha terminado, a las ${hora(v.fin)}` : 'Hoy no hay ventana';
+  $('vit-nota').textContent = p
+    ? `La próxima, si está despejado: ${new Date(p.ms).toLocaleDateString('es-ES', { timeZone: lugar.zona, weekday: 'long', day: 'numeric', month: 'long' })}.`
+    : 'En esta latitud no la habrá en todo el año.';
 }
 
 function pintarPrevision() {
@@ -117,6 +151,7 @@ function pintar() {
   pintarPrevision();
   pintarAire();
   pintarSol();
+  pintarVitamina();
 }
 
 async function actualizar() {
@@ -135,38 +170,104 @@ async function actualizar() {
   pintar();
 }
 
-$('ubicar').addEventListener('click', () => {
-  if (!navigator.geolocation) {
-    $('estado').textContent = 'Este navegador no da la ubicación.';
-    return;
+// `callado`: al abrir la app se renueva sin mensajes, porque nadie ha pulsado nada.
+function ubicar(callado) {
+  if (!callado) {
+    $('ubicar').disabled = true;
+    $('estado').textContent = 'Buscando tu ubicación…';
   }
-  $('ubicar').disabled = true;
-  $('estado').textContent = 'Buscando tu ubicación…';
   navigator.geolocation.getCurrentPosition(
     ({ coords }) => {
       $('ubicar').disabled = false;
+      if (!callado) $('estado').textContent = '';
       // Dos decimales, cerca de 1 km: no sale del móvil nada más preciso.
       const cerca = (n) => Math.round(n * 100) / 100;
+      const [lat, lon] = [cerca(coords.latitude), cerca(coords.longitude)];
+      const { lugar } = estado;
+      if (lugar.nombre === 'Mi ubicación' && lugar.lat === lat && lugar.lon === lon) return;
       const zona = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      estado = { lugar: { nombre: 'Mi ubicación', lat: cerca(coords.latitude), lon: cerca(coords.longitude), zona }, dato: null, aire: null };
+      estado = { lugar: { nombre: 'Mi ubicación', lat, lon, zona }, dato: null, aire: null };
       guardar();
-      $('estado').textContent = '';
       pintar();
       actualizar();
+      renovarAviso();
     },
     (e) => {
       $('ubicar').disabled = false;
+      if (callado) return;
       $('estado').textContent = e.code === e.PERMISSION_DENIED
         ? 'Sin permiso de ubicación. Puedes darlo en los ajustes del navegador.'
         : 'No se ha podido obtener la ubicación. Inténtalo de nuevo.';
     },
     { timeout: 15_000, maximumAge: 600_000 },
   );
+}
+
+$('ubicar').addEventListener('click', () => {
+  if (navigator.geolocation) ubicar(false);
+  else $('estado').textContent = 'Este navegador no da la ubicación.';
 });
 
-pintar();
-actualizar();
+// Al abrir la app o volver a ella: datos nuevos y, si ya hay permiso, la posición actual del móvil.
+async function alAbrir() {
+  pintar();
+  actualizar();
+  const permiso = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
+  if (permiso?.state === 'granted') ubicar(true);
+}
+
+// Aviso al empezar la ventana. Lo manda el servidor, porque una web cerrada no puede avisar sola.
+let registro = null, clave = null, suscripcion = null;
+
+const pideAviso = (method, s) => fetch('api/aviso', {
+  method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ suscripcion: s, lugar: estado.lugar }),
+}).then((r) => { if (!r.ok) throw new Error(`El servidor respondió ${r.status}`); });
+
+const pintarAviso = () => { $('avisar').textContent = suscripcion ? 'Quitar el aviso' : 'Avisarme al empezar'; };
+
+// El servidor calcula la ventana con el último lugar que le llega.
+function renovarAviso() {
+  if (suscripcion && clave) pideAviso('POST', suscripcion).catch(() => { $('avisar-estado').textContent = 'El aviso sigue con tu ubicación anterior: no he podido cambiarla.'; });
+}
+
+async function prepararAvisos() {
+  registro = await navigator.serviceWorker.register('sw.js');
+  if (!registro.pushManager) return;
+  const r = await fetch('api/clave');
+  if (!r.ok) return; // servida sin servidor.mjs: no hay quien avise
+  clave = (await r.json()).publica;
+  suscripcion = await registro.pushManager.getSubscription();
+  $('avisar').hidden = false;
+  pintarAviso();
+  renovarAviso();
+}
+
+$('avisar').addEventListener('click', async () => {
+  $('avisar').disabled = true;
+  $('avisar-estado').textContent = '';
+  try {
+    if (suscripcion) {
+      await pideAviso('DELETE', suscripcion);
+      await suscripcion.unsubscribe();
+      suscripcion = null;
+    } else if (await Notification.requestPermission() !== 'granted') {
+      $('avisar-estado').textContent = 'Sin permiso para avisarte. Puedes darlo en los ajustes del navegador.';
+    } else {
+      await navigator.serviceWorker.ready;
+      const nueva = await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clave });
+      await pideAviso('POST', nueva).catch(async (e) => { await nueva.unsubscribe(); throw e; });
+      suscripcion = nueva;
+      $('avisar-estado').textContent = 'Hecho. Debería llegarte ya un aviso de prueba.';
+    }
+  } catch {
+    $('avisar-estado').textContent = 'No se ha podido cambiar el aviso. Inténtalo de nuevo.';
+  }
+  pintarAviso();
+  $('avisar').disabled = false;
+});
+
+alAbrir();
 setInterval(pintar, 60_000);
-setInterval(() => { if (!document.hidden) actualizar(); }, 15 * 60_000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { pintar(); actualizar(); } });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+setInterval(() => { if (!document.hidden) actualizar(); }, 30 * 60_000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) alAbrir(); });
+if ('serviceWorker' in navigator) prepararAvisos().catch(() => {});

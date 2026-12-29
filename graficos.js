@@ -4,13 +4,22 @@ import { alturaEn } from './sol.js';
 const ANCHO = 320;
 const n = (v) => v.toFixed(1);
 
+// El sol, con sus rayos. De noche va hueco.
+function dibujoSol(cx, cy, deDia) {
+  const rayos = Array.from({ length: 8 }, (_, i) => {
+    const [c, s] = [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)];
+    return `M${n(cx + 11 * c)} ${n(cy + 11 * s)}L${n(cx + 15 * c)} ${n(cy + 15 * s)}`;
+  }).join('');
+  return `<g class="arco-sol${deDia ? '' : ' noche'}"><path d="${rayos}"/><circle cx="${n(cx)}" cy="${n(cy)}" r="8"/></g>`;
+}
+
 // Arco del sol entre la salida y la puesta. Vacío si hoy no asoma.
 // `sol` son los dos cruces del horizonte, o null si no se pone en todo el día.
 export function arcoSolar({ dia, sol, lat, lon, ahora, hora, angulo }) {
   if (dia.alturaMax <= 0) return '';
   const MEDIO_DIA = 12 * 3_600_000;
   const [ini, fin] = sol ?? [dia.mediodia - MEDIO_DIA, dia.mediodia + MEDIO_DIA];
-  const margen = 24, base = 118, alto = 84;
+  const margen = 24, base = 126, alto = 84;
   const x = (ms) => margen + ((ms - ini) / (fin - ini)) * (ANCHO - 2 * margen);
   const y = (ms) => base - (Math.max(0, alturaEn(ms, lat, lon)) / dia.alturaMax) * alto;
   const curva = (hasta) => Array.from({ length: 61 }, (_, i) => {
@@ -18,15 +27,20 @@ export function arcoSolar({ dia, sol, lat, lon, ahora, hora, angulo }) {
     return `${i ? 'L' : 'M'}${n(x(ms))} ${n(y(ms))}`;
   }).join('');
   const deDia = ahora >= ini && ahora <= fin;
+  // De noche el sol vuelve por debajo del horizonte, de la puesta (derecha) a la salida (izquierda).
+  const DIA = 24 * 3_600_000;
+  const noche = ((((ahora - fin) % DIA) + DIA) % DIA) / (DIA - (fin - ini));
+  const xs = deDia ? x(ahora) : ANCHO - margen - Math.min(1, noche) * (ANCHO - 2 * margen);
+  const ys = deDia ? y(ahora) : base + 42;
   const xm = x(dia.mediodia);
-  return `<svg viewBox="0 0 ${ANCHO} 146" role="img" aria-label="Arco del sol: ${sol ? `sale a las ${hora(ini)}, ` : ''}máximo de ${angulo} a las ${hora(dia.mediodia)}${sol ? `, se pone a las ${hora(fin)}` : ''}">
+  return `<svg viewBox="0 0 ${ANCHO} ${deDia ? 154 : 186}" role="img" aria-label="Arco del sol: ${sol ? `sale a las ${hora(ini)}, ` : ''}máximo de ${angulo} a las ${hora(dia.mediodia)}${sol ? `, se pone a las ${hora(fin)}` : ''}. A las ${hora(ahora)} está ${deDia ? 'sobre' : 'bajo'} el horizonte">
 <path class="arco-area" d="${curva(fin)}L${n(x(fin))} ${base}L${n(x(ini))} ${base}Z"/>
 <path class="arco-dia" d="${curva(fin)}"/>
 <path class="arco-eje" d="M${n(xm)} ${base - alto}V${base}"/>
 ${deDia ? `<path class="arco-hecho" d="${curva(ahora)}"/>` : ''}
 <path class="arco-horizonte" d="M4 ${base}H${ANCHO - 4}"/>
-${deDia ? `<circle class="arco-sol" cx="${n(x(ahora))}" cy="${n(y(ahora))}" r="8"/>` : ''}
-<text class="fuerte" x="${n(xm)}" y="${base - alto - 13}" text-anchor="middle">${angulo}</text>
+${dibujoSol(xs, ys, deDia)}
+<text class="fuerte" x="${n(xm)}" y="${base - alto - 21}" text-anchor="middle">${angulo}</text>
 ${sol ? `<text x="4" y="${base + 18}">Sale ${hora(ini)}</text>
 <text x="${ANCHO - 4}" y="${base + 18}" text-anchor="end">Se pone ${hora(fin)}</text>` : ''}
 </svg>`;

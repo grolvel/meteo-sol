@@ -10,14 +10,20 @@ async function pide(url, parametros) {
   return r.json();
 }
 
-// Tiempo actual, lluvia de las próximas 24 horas y 7 días. Los instantes, en milisegundos UTC.
+// Tiempo actual, lluvia de las próximas 24 horas, UV y 7 días. Los instantes, en milisegundos UTC.
 export async function tiempo(lat, lon) {
   const j = await pide('https://api.open-meteo.com/v1/forecast', {
     latitude: lat, longitude: lon, current: CAMPOS.join(','),
-    hourly: 'precipitation_probability,precipitation', forecast_hours: 25,
+    hourly: 'precipitation_probability,precipitation,uv_index',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max', forecast_days: 7,
   });
-  return { zona: j.timezone, ms: j.current.time * 1000, actual: j.current, horas: porHoras(j.hourly), dias: porDias(j.daily) };
+  // La respuesta empieza a medianoche; la lluvia interesa desde la hora en curso.
+  const i = j.hourly.time.findLastIndex((t) => t <= j.current.time);
+  const lluvia = Object.fromEntries(Object.entries(j.hourly).map(([k, v]) => [k, v.slice(i, i + 25)]));
+  return {
+    zona: j.timezone, ms: j.current.time * 1000, actual: j.current,
+    horas: porHoras(lluvia), dias: porDias(j.daily), uv: porUv(j.hourly),
+  };
 }
 
 // Open-Meteo fecha la lluvia al final de su hora: el valor de las 14:00 es lo caído de 13 a 14.
@@ -27,6 +33,9 @@ export function porHoras(h) {
     ms: t * 1000, prob: h.precipitation_probability[i + 1] ?? 0, mm: h.precipitation[i + 1] ?? 0,
   }));
 }
+
+// El UV de cada hora es la media de la hora anterior: se sitúa en su punto medio.
+export const porUv = (h) => h.time.flatMap((t, i) => (h.uv_index[i] == null ? [] : [{ ms: (t - 1800) * 1000, uvi: h.uv_index[i] }]));
 
 const porDias = (d) => d.time.map((t, i) => ({
   ms: t * 1000, codigo: d.weather_code[i], max: d.temperature_2m_max[i], min: d.temperature_2m_min[i],

@@ -22,8 +22,14 @@ test('el arco solar se dibuja de día, de noche, con sol de medianoche y no en n
   };
   const madrid = ['2026-12-27', 40.42, -3.7, 'Europe/Madrid'];
   const svalbard = [78.22, 15.65, 'Arctic/Longyearbyen'];
-  assert.match(pinta(...madrid), /arco-sol/);
-  assert.doesNotMatch(pinta(...madrid, 8 * 3_600_000), /arco-sol/);
+  const centro = (svg) => svg.match(/<circle cx="([\d.]+)" cy="([\d.]+)"/).slice(1).map(Number);
+  const HORA = 3_600_000;
+  const [mediodia, tarde, noche, madrugada] = [0, 3, 6, 18].map((h) => pinta(...madrid, h * HORA));
+  assert.deepEqual(centro(mediodia), [160, 42]);
+  assert.ok(centro(tarde)[0] > 160 && centro(tarde)[1] > 42);
+  assert.doesNotMatch(mediodia, /noche/);
+  assert.match(noche, /arco-sol noche/);
+  assert.ok(centro(noche)[0] > centro(madrugada)[0] && centro(madrugada)[1] > 126); // de noche vuelve hacia la salida
   assert.match(pinta('2027-06-21', ...svalbard), /arco-sol/);
   assert.equal(pinta('2026-12-21', ...svalbard), '');
   assert.doesNotMatch(pinta(...madrid) + barrasLluvia([{ ms: 0, prob: 40, mm: 1 }], () => '00:00'), /NaN|undefined/);

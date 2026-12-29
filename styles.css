@@ -14,7 +14,7 @@ main {
 }
 header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 h1 { font-size: 1.4rem; }
-h2 { font-size: 1rem; font-weight: 600; }
+h2, h3 { font-size: 1rem; font-weight: 600; }
 button {
   min-height: 44px; padding: 0 1rem; border: 1px solid var(--linea); border-radius: 22px;
   background: none; color: inherit; font: inherit; font-size: .95rem;
@@ -52,7 +52,14 @@ svg .guia, svg .eje { stroke: var(--linea); fill: none; }
 .arco-hecho { stroke-width: 4; stroke-linecap: round; }
 .arco-horizonte { stroke-width: 1.5; }
 .arco-eje { stroke-dasharray: 2 4; }
-.arco-sol { fill: #fff; stroke: var(--sol-texto); stroke-width: 3; }
+.arco-sol { fill: #ff8a00; stroke: var(--sol-texto); stroke-width: 2.5; stroke-linecap: round; }
+.arco-sol.noche { fill: none; opacity: .6; }
+.sol .frase { margin-top: .25rem; }
+.sol hr { border: 0; border-top: 1.5px solid var(--sol-suave); opacity: .35; margin: 1.1rem 0; }
+.sol .nota { font-size: .9rem; margin-top: .75rem; }
+.sol button { margin-top: 1rem; border-color: var(--sol-suave); }
+.sol :focus-visible { outline-color: var(--sol-texto); }
+[hidden] { display: none !important; }
 .temp { display: flex; align-items: baseline; gap: .75rem; }
 #temp { font-size: 2.75rem; font-weight: 600; }
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; margin-top: 1rem; }
