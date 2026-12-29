@@ -7,7 +7,7 @@ import { createPublicKey, verify } from 'node:crypto';
 import { porUv } from '../api.js';
 import { cifrar, crearClaves, firmaVapid } from '../push.mjs';
 import { arrancar, valida } from '../servidor.mjs';
-import { minutosPara, PIEL, proximaVentana, ventana } from '../vitamina.js';
+import { esUtil, minutosPara, PIEL, proximaVentana, ventana } from '../vitamina.js';
 
 const MADRID = { lat: 40.42, lon: -3.7, zona: 'Europe/Madrid' };
 const hora = (ms, zona = 'Europe/Madrid') => new Date(ms).toLocaleTimeString('es-ES', { timeZone: zona, hour: '2-digit', minute: '2-digit' });
@@ -43,6 +43,18 @@ test('el UV de cada hora se sitúa en su punto medio y manda sobre el calculado'
   const dia = Date.parse('2027-07-01T00:00Z');
   const uv = Array.from({ length: 30 }, (_, i) => ({ ms: dia + i * 3_600_000, uvi: 4 }));
   assert.equal(ventana('2027-07-01', MADRID, uv).uvi, 4);
+});
+
+test('solo cuenta con el sol a 45° y UV de 3 o más', () => {
+  assert.ok(esUtil({ altura: 45, uvi: 3 }));
+  assert.ok(!esUtil({ altura: 44.9, uvi: 6 }));
+  assert.ok(!esUtil({ altura: 60, uvi: 2.9 }));
+  const dia = Date.parse('2027-07-01T00:00Z');
+  const uv = (f) => Array.from({ length: 30 }, (_, i) => ({ ms: dia + i * 3_600_000, uvi: f(i) }));
+  assert.equal(ventana('2027-07-01', MADRID, uv(() => 2)), null, 'cubierto todo el día');
+  // Se despeja a las 14:00 UTC: la ventana empieza cuando el UV llega a 3, no a las 11:00.
+  const tarde = ventana('2027-07-01', MADRID, uv((i) => (i < 14 ? 1 : 5)));
+  assert.equal(hora(tarde.ini), '15:30');
 });
 
 test('cifrado del ejemplo del RFC 8291 y firma VAPID válida', () => {

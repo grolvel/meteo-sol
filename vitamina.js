@@ -27,17 +27,15 @@ function uviPrevisto(uv, ms) {
 // ¿Merece la pena tomar el sol en este instante?
 //   altura: grados del sol sobre el horizonte
 //   uvi: UV previsto, con las nubes descontadas
-//   despejado: UV que habría a esa altura sin nubes
-// TODO(human): decidir la regla de la ventana útil. Provisional: solo cuenta la altura.
-export function esUtil({ altura, uvi, despejado }) {
-  return altura >= 45;
+// Con el sol más bajo los minutos son poco fiables, y con menos de 3 de UV harían falta demasiados.
+export function esUtil({ altura, uvi }) {
+  return altura >= 45 && uvi >= 3;
 }
 
 function instante(ms, { lat, lon }, uv) {
   const altura = alturaEn(ms, lat, lon);
-  const despejado = uviDespejado(altura);
-  const uvi = uviPrevisto(uv, ms) ?? despejado;
-  return { ms, uvi, util: esUtil({ altura, uvi, despejado }) };
+  const uvi = uviPrevisto(uv, ms) ?? uviDespejado(altura);
+  return { ms, uvi, util: esUtil({ altura, uvi }) };
 }
 
 const tiempos = (uvi) => ({ uvi, torso: minutosPara(uvi, PIEL.torso), manga: minutosPara(uvi, PIEL.manga) });

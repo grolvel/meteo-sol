@@ -91,7 +91,8 @@ function pintarVitamina() {
     return;
   }
   const p = proximaDe(ahora);
-  $('vit-frase').textContent = v ? `Por hoy ha terminado, a las ${hora(v.fin)}` : 'Hoy no hay ventana';
+  $('vit-frase').textContent = v ? `Por hoy ha terminado, a las ${hora(v.fin)}`
+    : ventana(fechaEn(ahora, lugar.zona), lugar) ? 'Hoy no hay ventana: demasiadas nubes' : 'Hoy no hay ventana';
   $('vit-nota').textContent = p
     ? `La próxima, si está despejado: ${new Date(p.ms).toLocaleDateString('es-ES', { timeZone: lugar.zona, weekday: 'long', day: 'numeric', month: 'long' })}.`
     : 'En esta latitud no la habrá en todo el año.';
