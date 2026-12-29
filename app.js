@@ -1,19 +1,21 @@
 import { alturaEn, cruces, diaSolar, fechaEn } from './sol.js';
-import { cielo, rumbo, tiempoActual } from './api.js';
+import { aire, cielo, nivelAire, rumbo, tiempo } from './api.js';
+import { arcoSolar, barrasLluvia, fraseLluvia } from './graficos.js';
 
 const CLAVE = 'meteo-sol.v1';
 const MADRID = { nombre: 'Madrid', lat: 40.42, lon: -3.7, zona: 'Europe/Madrid' };
 const $ = (id) => document.getElementById(id);
 
-// { lugar: {nombre, lat, lon, zona}, dato: {ms, actual} | null }
+// { lugar: {nombre, lat, lon, zona}, dato: {ms, actual, horas, dias} | null, aire: {ms, indice, …} | null }
 let estado = leer();
 
 function leer() {
   try {
     const e = JSON.parse(localStorage.getItem(CLAVE));
-    if (e?.lugar) return e;
+    // Lo guardado antes de tener previsión no lleva horas: se conserva el lugar y se vuelve a pedir.
+    if (e?.lugar) return { lugar: e.lugar, dato: e.dato?.horas ? e.dato : null, aire: e.aire ?? null };
   } catch { /* dato ilegible o almacenamiento bloqueado: se empieza de cero */ }
-  return { lugar: MADRID, dato: null };
+  return { lugar: MADRID, dato: null, aire: null };
 }
 
 function guardar() {
@@ -25,6 +27,8 @@ const num = (n, dec = 0) => n.toLocaleString('es-ES', { minimumFractionDigits: d
 const hora = (ms) => new Date(ms).toLocaleTimeString('es-ES', {
   timeZone: estado.lugar.zona, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
+const coordenadas = ({ lat, lon }) =>
+  `${num(Math.abs(lat), 2)}° ${lat < 0 ? 'S' : 'N'}, ${num(Math.abs(lon), 2)}° ${lon < 0 ? 'O' : 'E'}`;
 const alMinuto = (ms) => Math.round(ms / 60_000) * 60_000;
 
 function duracion(ms) {
@@ -47,15 +51,45 @@ function pintarSol() {
   const dia = diaSolar(fechaEn(ahora, zona), lat, lon, zona);
   const sol = cruces(dia, lat, -0.833); // borde superior del disco, con refracción
   const falta = dia.mediodia - ahora;
+  const angulo = `${num(dia.alturaMax, 1)}°`;
+  $('altura-max').textContent = angulo;
+  $('coordenadas').textContent = coordenadas(estado.lugar);
   $('mediodia').textContent = hora(alMinuto(dia.mediodia));
   $('relativo').textContent =
     Math.abs(falta) < 60_000 ? 'Es ahora' : falta > 0 ? `Faltan ${duracion(falta)}` : `Fue hace ${duracion(-falta)}`;
-  $('altura-max').textContent = `${num(dia.alturaMax, 1)}°`;
+  $('arco').innerHTML = arcoSolar({ dia, sol, lat, lon, ahora, angulo, hora: (ms) => hora(alMinuto(ms)) });
   const altura = alturaEn(ahora, lat, lon);
-  $('altura-ahora').textContent = altura > -0.833 ? `${num(altura, 1)}°` : 'Bajo el horizonte';
-  const sinCruce = dia.alturaMax > 0 ? 'No se pone' : 'No sale';
-  $('orto').textContent = sol ? hora(alMinuto(sol[0])) : sinCruce;
-  $('ocaso').textContent = sol ? hora(alMinuto(sol[1])) : sinCruce;
+  const ahoraMismo = altura > -0.833 ? `Ahora está a ${num(altura, 1)}°.` : 'Ahora está bajo el horizonte.';
+  $('altura-ahora').textContent = `${ahoraMismo}${sol ? '' : dia.alturaMax > 0 ? ' Hoy no se pone.' : ' Hoy no sale.'}`;
+}
+
+function pintarPrevision() {
+  const { horas = [], dias = [] } = estado.dato ?? {};
+  const seco = horas.every((h) => h.prob === 0 && h.mm === 0);
+  $('lluvia-frase').textContent = !horas.length ? 'Sin previsión todavía'
+    : seco ? 'Sin lluvia prevista' : fraseLluvia(horas, hora) ?? '';
+  $('lluvia-grafico').innerHTML = seco ? '' : barrasLluvia(horas, hora);
+  $('lluvia-total').textContent = seco ? '' : `Total previsto: ${num(horas.reduce((t, h) => t + h.mm, 0), 1)} mm`;
+
+  const hoy = estado.dato && fechaEn(estado.dato.ms, estado.lugar.zona);
+  $('dias').replaceChildren(...dias.map((d) => {
+    const nombre = fechaEn(d.ms, estado.lugar.zona) === hoy ? 'Hoy' : new Date(d.ms).toLocaleDateString('es-ES', {
+      timeZone: estado.lugar.zona, weekday: 'short', day: 'numeric',
+    });
+    const agua = d.prob || d.mm ? `${num(d.prob)} %${d.mm ? ` · ${num(d.mm, 1)} mm` : ''}` : 'Seco';
+    const li = document.createElement('li');
+    li.append(...[
+      ['dia', nombre], ['cielo', cielo(d.codigo)], ['agua', agua], ['grados', `${num(d.min)}° / ${num(d.max)}°`],
+    ].map(([clase, texto]) => Object.assign(document.createElement('span'), { className: clase, textContent: texto })));
+    return li;
+  }));
+}
+
+function pintarAire() {
+  const a = estado.aire;
+  $('aire-nivel').textContent = a ? nivelAire(a.indice) : 'Sin datos';
+  $('aire-indice').textContent = a ? `Índice europeo ${num(a.indice)}, dato de las ${hora(a.ms)}` : '';
+  for (const id of ['pm25', 'pm10', 'no2', 'o3']) $(id).textContent = a ? `${num(a[id])} µg/m³` : '–';
 }
 
 function pintarTiempo() {
@@ -79,22 +113,25 @@ function pintarTiempo() {
 
 function pintar() {
   $('lugar').textContent = estado.lugar.nombre;
-  pintarSol();
   pintarTiempo();
+  pintarPrevision();
+  pintarAire();
+  pintarSol();
 }
 
 async function actualizar() {
   const lugar = estado.lugar;
-  try {
-    const { zona, ms, actual } = await tiempoActual(lugar.lat, lugar.lon);
-    if (estado.lugar !== lugar) return; // cambió el lugar mientras llegaba la respuesta
-    estado = { lugar: { ...lugar, zona }, dato: { ms, actual } };
-    guardar();
-    $('estado').textContent = '';
-  } catch {
-    if (estado.lugar !== lugar) return;
-    $('estado').textContent = 'No se ha podido actualizar el tiempo. El sol se calcula sin conexión.';
+  const [t, a] = await Promise.allSettled([tiempo(lugar.lat, lugar.lon), aire(lugar.lat, lugar.lon)]);
+  if (estado.lugar !== lugar) return; // cambió el lugar mientras llegaban las respuestas
+  if (t.status === 'fulfilled') {
+    const { zona, ...dato } = t.value;
+    estado = { ...estado, lugar: { ...lugar, zona }, dato };
   }
+  if (a.status === 'fulfilled') estado = { ...estado, aire: a.value };
+  guardar();
+  $('estado').textContent = t.status === 'rejected'
+    ? 'No se ha podido actualizar el tiempo. El sol se calcula sin conexión.'
+    : a.status === 'rejected' ? 'No se ha podido actualizar la calidad del aire.' : '';
   pintar();
 }
 
@@ -111,7 +148,7 @@ $('ubicar').addEventListener('click', () => {
       // Dos decimales, cerca de 1 km: no sale del móvil nada más preciso.
       const cerca = (n) => Math.round(n * 100) / 100;
       const zona = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      estado = { lugar: { nombre: 'Mi ubicación', lat: cerca(coords.latitude), lon: cerca(coords.longitude), zona }, dato: null };
+      estado = { lugar: { nombre: 'Mi ubicación', lat: cerca(coords.latitude), lon: cerca(coords.longitude), zona }, dato: null, aire: null };
       guardar();
       $('estado').textContent = '';
       pintar();

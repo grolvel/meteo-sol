@@ -1,6 +1,6 @@
 // Red primero y copia local si no hay cobertura. La API no pasa por aquí.
-const CACHE = 'meteo-sol-1';
-const FICHEROS = ['./', 'index.html', 'styles.css', 'app.js', 'api.js', 'sol.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'meteo-sol-2';
+const FICHEROS = ['./', 'index.html', 'styles.css', 'app.js', 'api.js', 'sol.js', 'graficos.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHEROS)).then(() => self.skipWaiting()));

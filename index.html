@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.open-meteo.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com">
 <meta name="theme-color" content="#f7f3ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14181f" media="(prefers-color-scheme: dark)">
 <title>Meteo y Sol</title>
@@ -20,18 +20,6 @@
   </header>
   <p id="estado" role="status"></p>
 
-  <section class="sol" aria-labelledby="t-sol">
-    <h2 id="t-sol">Mediodía solar</h2>
-    <p class="hora" id="mediodia">–</p>
-    <p id="relativo"></p>
-    <dl>
-      <div><dt>Altura máxima</dt><dd id="altura-max">–</dd></div>
-      <div><dt>Altura ahora</dt><dd id="altura-ahora">–</dd></div>
-      <div><dt>Sale</dt><dd id="orto">–</dd></div>
-      <div><dt>Se pone</dt><dd id="ocaso">–</dd></div>
-    </dl>
-  </section>
-
   <section aria-labelledby="t-ahora">
     <h2 id="t-ahora">Tiempo ahora</h2>
     <p class="temp"><span id="temp">–</span> <span id="cielo"></span></p>
@@ -47,7 +35,41 @@
     <p id="aviso" hidden></p>
   </section>
 
-  <footer>Datos del tiempo: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Sol: cálculo propio.</footer>
+  <section aria-labelledby="t-lluvia">
+    <h2 id="t-lluvia">Lluvia en 24 horas</h2>
+    <p id="lluvia-frase" class="frase"></p>
+    <div id="lluvia-grafico"></div>
+    <p id="lluvia-total"></p>
+  </section>
+
+  <section aria-labelledby="t-dias">
+    <h2 id="t-dias">Próximos días</h2>
+    <ol id="dias"></ol>
+  </section>
+
+  <section aria-labelledby="t-aire">
+    <h2 id="t-aire">Calidad del aire</h2>
+    <p id="aire-nivel" class="frase">–</p>
+    <p id="aire-indice"></p>
+    <dl class="cuatro">
+      <div><dt>PM2,5</dt><dd id="pm25">–</dd></div>
+      <div><dt>PM10</dt><dd id="pm10">–</dd></div>
+      <div><dt>NO₂</dt><dd id="no2">–</dd></div>
+      <div><dt>Ozono</dt><dd id="o3">–</dd></div>
+    </dl>
+  </section>
+
+  <section class="sol" aria-labelledby="t-sol">
+    <h2 id="t-sol">Sol</h2>
+    <dl class="cifras">
+      <div><dt>Ángulo máximo hoy</dt><dd id="altura-max">–</dd><dd class="nota" id="coordenadas"></dd></div>
+      <div><dt>Mediodía solar</dt><dd id="mediodia">–</dd><dd class="nota" id="relativo"></dd></div>
+    </dl>
+    <div id="arco"></div>
+    <p id="altura-ahora"></p>
+  </section>
+
+  <footer>Datos del tiempo: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Aire: Copernicus CAMS, a través de Open-Meteo. Sol: cálculo propio.</footer>
 </main>
 <script type="module" src="app.js"></script>
 </body>

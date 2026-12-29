@@ -1,10 +1,10 @@
 :root {
   color-scheme: light dark;
   --fondo: #f7f3ea; --texto: #1f2430; --suave: #5d6472; --linea: #ddd5c4;
-  --sol: #ffc94a; --sol-texto: #2b2000; --sol-suave: #5a4500; --aviso: #a33a12;
+  --sol: #ffc94a; --sol-texto: #2b2000; --sol-suave: #5a4500; --aviso: #a33a12; --agua: #2f6fb0;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --fondo: #14181f; --texto: #eef0f4; --suave: #a3abba; --linea: #2d3440; --sol: #f2b632; --aviso: #ff9d73; }
+  :root { --fondo: #14181f; --texto: #eef0f4; --suave: #a3abba; --linea: #2d3440; --sol: #f2b632; --aviso: #ff9d73; --agua: #7db4ea; }
 }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--fondo); color: var(--texto); font: 17px/1.45 system-ui, sans-serif; }
@@ -22,14 +22,42 @@ button {
 button:disabled { opacity: .6; }
 :focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
 #estado:empty { display: none; }
-#estado, #hora-dato, footer, dt { color: var(--suave); font-size: .9rem; }
+#estado, #hora-dato, #lluvia-total, #aire-indice, footer, dt { color: var(--suave); font-size: .9rem; }
 .sol { background: var(--sol); color: var(--sol-texto); border-radius: 20px; padding: 1.25rem; }
 .sol dt { color: var(--sol-suave); }
-.hora { font-size: 4.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cifras { margin-top: .5rem; }
+.cifras dd:not(.nota) { font-size: 2.4rem; font-weight: 700; line-height: 1.15; }
+.cifras .nota { font-size: .9rem; font-weight: 400; }
+.frase { font-size: 1.25rem; font-weight: 600; }
+.frase:empty, #lluvia-total:empty, #aire-indice:empty { display: none; }
+#dias { list-style: none; padding: 0; margin-top: .25rem; }
+#dias li {
+  display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto 5.2rem; gap: .5rem; align-items: baseline;
+  padding: .55rem 0; border-top: 1px solid var(--linea); font-size: .95rem; font-variant-numeric: tabular-nums;
+}
+#dias li:first-child { border-top: 0; }
+#dias .dia, #dias .grados { font-weight: 600; }
+#dias .cielo { color: var(--suave); }
+#dias .agua { color: var(--agua); }
+#dias .grados { text-align: right; }
+svg { display: block; width: 100%; height: auto; margin-top: .75rem; }
+svg text { font-size: 12px; fill: var(--suave); }
+svg .lluvia { fill: var(--agua); }
+svg .guia, svg .eje { stroke: var(--linea); fill: none; }
+.sol svg text { fill: var(--sol-texto); }
+.sol svg .fuerte { font-size: 15px; font-weight: 700; }
+.arco-area { fill: #fff; opacity: .28; }
+.arco-dia, .arco-hecho, .arco-horizonte, .arco-eje { fill: none; stroke: var(--sol-suave); }
+.arco-dia { stroke-width: 2; opacity: .45; }
+.arco-hecho { stroke-width: 4; stroke-linecap: round; }
+.arco-horizonte { stroke-width: 1.5; }
+.arco-eje { stroke-dasharray: 2 4; }
+.arco-sol { fill: #fff; stroke: var(--sol-texto); stroke-width: 3; }
 .temp { display: flex; align-items: baseline; gap: .75rem; }
 #temp { font-size: 2.75rem; font-weight: 600; }
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; margin-top: 1rem; }
 dd { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 #hora-dato { margin-top: 1rem; }
+@media (min-width: 26rem) { .cuatro { grid-template-columns: repeat(4, 1fr); } }
 #aviso { color: var(--aviso); font-weight: 600; }
 a { color: inherit; }

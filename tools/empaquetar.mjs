@@ -1,9 +1,9 @@
 // Prepara la copia para publicarla como artifact de Claude: `node tools/empaquetar.mjs <carpeta de destino>`
 // Allí no hay red hacia Open-Meteo, ni ubicación, ni service worker. El sol se calcula igual que en la app;
-// el tiempo es una lectura real de Madrid tomada al empaquetar.
+// el tiempo y el aire son una lectura real de Madrid tomada al empaquetar.
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tiempoActual } from '../api.js';
+import { aire, tiempo } from '../api.js';
 
 const destino = process.argv[2];
 if (!destino) throw new Error('Falta la carpeta de destino');
@@ -17,20 +17,23 @@ function cambia(texto, busca, pon) {
   return texto.replace(busca, pon);
 }
 
-const muestra = await tiempoActual(40.42, -3.7);
+const [muestra, muestraAire] = await Promise.all([tiempo(40.42, -3.7), aire(40.42, -3.7)]);
 const cuando = new Date(muestra.ms).toLocaleString('es-ES', {
   timeZone: muestra.zona, day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
 });
 
 await mkdir(destino, { recursive: true });
 await copyFile(join(origen, 'sol.js'), join(destino, 'sol.js'));
+await copyFile(join(origen, 'graficos.js'), join(destino, 'graficos.js'));
 await copyFile(join(origen, 'icon.svg'), join(destino, 'icon.svg'));
 
-// Mismo módulo de cara a app.js, pero tiempoActual devuelve la lectura guardada.
+// Mismo módulo de cara a app.js, pero tiempo() y aire() devuelven la lectura guardada.
 await copyFile(join(origen, 'api.js'), join(destino, 'api-real.js'));
-await escribe('api.js', `export { cielo, rumbo } from './api-real.js';
-const MUESTRA = ${JSON.stringify(muestra)};
-export const tiempoActual = async () => MUESTRA;
+await escribe('api.js', `export { cielo, nivelAire, rumbo } from './api-real.js';
+const TIEMPO = ${JSON.stringify(muestra)};
+const AIRE = ${JSON.stringify(muestraAire)};
+export const tiempo = async () => TIEMPO;
+export const aire = async () => AIRE;
 `);
 
 await escribe('app.js', cambia(await lee('app.js'), /^if \('serviceWorker' in navigator\).*\n/m, ''));
@@ -48,10 +51,10 @@ let html = await lee('index.html');
 html = cambia(html, /^<meta http-equiv="Content-Security-Policy".*\n/m, '');
 html = cambia(html, /^<link rel="(manifest|apple-touch-icon)".*\n/gm, '');
 html = cambia(html, '</title>', `</title>
-<meta name="claude:search" content="Previo de una app móvil del tiempo que pone el sol en primer plano: hora del mediodía solar, altura del sol, salida y puesta en Madrid, y una lectura del tiempo. Tarjeta amarilla grande sobre fondo claro u oscuro.">`);
+<meta name="claude:search" content="Previo de una app móvil del tiempo para Madrid: tiempo actual, lluvia, próximos días y calidad del aire, y una tarjeta amarilla con el arco del sol, su ángulo máximo y el mediodía solar. Fondo claro u oscuro.">`);
 html = cambia(html, '<button id="ubicar" type="button">', '<button id="ubicar" type="button" hidden>');
 html = cambia(html, '>Tiempo ahora<', '>Tiempo de muestra<');
-html = cambia(html, '<footer>', `<footer>Previo. El sol se calcula en directo; el tiempo es una lectura fija del ${cuando}. `);
+html = cambia(html, '<footer>', `<footer>Previo. El sol se calcula en directo; el tiempo, la previsión y el aire son una lectura fija del ${cuando}. `);
 await escribe('index.html', html);
 
 console.log(`Copia lista en ${destino}, con el tiempo del ${cuando}`);
